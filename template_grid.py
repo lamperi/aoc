@@ -32,15 +32,17 @@ def print_grid(grid: dict[tuple[int, int], str], default="."):
         print("".join(grid.get((y, x), default) for x in range(min(xs), max(xs) + 1)))
 
 def part1(data):
-    grid = parse_grid(data)
+    grid, height, width = parse_grid(data)
     return
 
 def part2(data):
-    grid = parse_grid(data)
+    grid, height, width = parse_grid(data)
     return
 
-print(part1(test))
+if test:
+    print(part1(test))
 print(part1(data))
 
-print(part2(test2))
+if test2:
+    print(part2(test2))
 print(part2(data))
