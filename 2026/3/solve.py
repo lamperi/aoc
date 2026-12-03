@@ -30,35 +30,15 @@ def part2(data):
     trees = {(y, x) for (y, x), c in grid.items() if c == "#"}
     
     seen = set()
-    bad = set()
     for (t1, t2) in combinations(trees, 2):
         (y1, x1), (y2, x2) = t1, t2
-        for yd in ((y2 - y1), (y1 - y2)):
-            for xd in ((x2 - x1), (x1 - x2)):
-                t3 = (y3, x3) = y1 + xd, x1 + yd
-                t4 = (y4, x4) = y2 + xd, x2 + yd
-                if t3 in trees and t4 in trees:
-                    if t3 == t4:
-                        assert False
-                    if t3 in (t1, t2) or t4 in (t1, t2):
-                        continue
-                    straight = y1 == y2 or x1 == x2
-                    if not straight:
-                        diamond =  False
-                        my = max([y1,y2,y3,y4])
-                        mx1 = max([x1,x2,x3,x4])
-                        mx2 = min([x1,x2,x3,x4])
-                        for (y, x) in (t1, t2, t3, t4):
-                            if y == my and (x == mx1 or x == mx2):
-                                diamond = True
-                                break
-                        if diamond:
-                            continue
+        for (yd, xd) in (((y2 - y1), (x1 - x2)), ((y1 - y2), (x2 - x1))):
+            t3 = y1 + xd, x1 + yd
+            t4 = y2 + xd, x2 + yd
+            if t3 in trees and t4 in trees:
+                key = tuple(sorted((t1, t2, t3, t4)))
+                seen.add(key)
 
-                    key = tuple(sorted((t1, t2, t3, t4)))
-                    seen.add(key)
-
-    seen -= bad
     return len(seen)
 
 if test:
