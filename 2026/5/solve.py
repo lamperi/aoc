@@ -6,8 +6,19 @@ data = (HERE / "input.txt").read_text()
 test = (HERE / "test_input.txt").read_text() if (HERE / "test_input.txt").exists() else ""
 test2 = (HERE / "test_input2.txt").read_text() if (HERE / "test_input2.txt").exists() else test
 
-def parse(data) -> str:
-    buttons = data.split()
+def parse(data) -> list[str]:
+    buttons = []
+    for token in data.split():
+        inst = token[1:-1]
+        if inst in "0123456789":
+            buttons.append(("num", inst))
+        elif inst[0] in "*/":
+            buttons.append((inst[0], int(inst[1:])))
+        elif "->" in inst:
+            a, b = inst.split("->")
+            buttons.append(("->", a, b))
+        elif inst == "oct" or inst == "bksp":
+            buttons.append((inst,))
     return buttons
 
 def play_with_microwave(buttons, *, part1_stop_check = None, part2_stop_check = None):
@@ -16,20 +27,19 @@ def play_with_microwave(buttons, *, part1_stop_check = None, part2_stop_check = 
     while q:
         presses, value = q.popleft()
         for button in buttons:
-            inst = button[1:-1]
-            if inst in "0123456789":
-                new_value = value + inst if value != "0" else inst
-            elif inst[0] == "*":
-                new_value = str(int(value) * int(inst[1:]))
-            elif inst[0] == "/":
-                new_value = str(int(value) // int(inst[1:]))
-            elif "->" in inst:
-                a, b = inst.split("->")
-                new_value = value.replace(a, b)
-            elif inst == "oct":
-                new_value = oct(int(value))[2:]
-            elif inst == "bksp":
-                new_value = value[:-1] if len(value) > 1 else "0"
+            match button:
+                case ("num", num):
+                    new_value = value + num if value != "0" else num
+                case ("*", num):
+                    new_value = str(int(value) * int(num))
+                case ("/", num):
+                    new_value = str(int(value) // int(num))
+                case ("->", a, b):
+                    new_value = value.replace(a, b)
+                case ("oct",):
+                    new_value = oct(int(value))[2:]
+                case ("bksp",):
+                    new_value = value[:-1] if len(value) > 1 else "0"
 
             if part2_stop_check and part2_stop_check(new_value):
                 continue
