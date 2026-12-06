@@ -1,107 +1,52 @@
 from pathlib import Path
+from collections import defaultdict
 
 HERE = Path(__file__).parent
 data = (HERE / "input.txt").read_text()
 test = (HERE / "test_input.txt").read_text() if (HERE / "test_input.txt").exists() else ""
 
-def print_square(pos):
-    max_y = max(y for y,x in pos.keys())
-    max_x = max(x for y,x in pos.keys())
-    for y in range(max_y+1):
-        for x in range(max_x+1):
-            id = pos.get((y,x), "XXX")
-            pad = "--" if x > 0 else ""
-            print(f"{pad}{id:^5}", end="")
-        print()
-
 def parse(data):
-    graph = {}
+    graph = defaultdict(set)
     for line in data.splitlines():
-        id, conns = line.split("-")
-        conns = conns.split(",")
-        graph[id] = set(conns)
-    nodes = []
-    for id, c in graph.items():
-        for p in c:
-            nodes.append(p)
-    for n in nodes:
-        graph.setdefault(n, set())
-    for id, c in graph.items():
-        for p in c:
-            graph[p].add(id)
-
-    corners = []
-    sides = []
-    center = []
-    for id, c in graph.items():
-        if len(c) == 2:
-            corners.append(id)
-        elif len(c) == 3:
-            sides.append(id)
-        else:
-            assert len(c) == 4
-            center.append(id)
+        u, conns = line.split("-")
+        for v in conns.split(","):
+            graph[u].add(v)
+            graph[v].add(u)
             
-    return graph, corners, sides, center
+    return graph
 
 def part1(data):
-    graph, corners, sides, center = parse(data)
-    corner = corners[0]
+    graph = parse(data)
+    corner = next(corner for corner, conns in graph.items() if len(conns) == 2)
     conn = next(iter(graph[corner]))
-    pos = build_from_corner_and_conn(graph, corners, sides, center, corner, conn)
-    max_y = max(y for y,_ in pos.keys())
-    max_x = max(x for _,x in pos.keys())
-    return pos[(max_y/2, max_x/2)]
+    rows = build_from_corner_and_conn(graph, corner, conn)
+    return rows[len(rows)//2][len(rows[0])//2]
 
 
-def build_from_corner_and_conn(graph, corners, sides, center, corner, conn):
-    pos = {}
-    current = conn
+def build_from_corner_and_conn(graph, corner, conn):
     used = set([corner, conn])
-    pos[(0,0)] = corner
-    pos[(0,1)] = conn
-    y = 0
-    x = 2
+    row = [corner, conn]
     width = 0
+    # top row, find next until a corner
+    while len(graph[row[-1]]) == 3: # Is side, not corner
+        for s in graph[row[-1]]:
+            if s not in used and len(graph[s]) <= 3:
+                row.append(s)
+                used.add(s)
+    width = len(row)
+    rows = [row]
+    row = []
+    # Build grid downwards
     while len(used) < len(graph):
-        current_pos = (y,x)
-        for s in graph[current]:
-            if s in used:
-                continue
-            if y == 0:
-                if s in sides:
-                    x += 1
-                    current = s
-                elif s in corners:
-                    width = x + 1
-                    y += 1
-                    x = 0
-                    current = pos[(y-1, x)]
-                else:
+        for x in range(width):
+            for s in graph[rows[-1][x]]:
+                if s in used:
                     continue
-                pos[current_pos] = s
+                row.append(s)
                 used.add(s)
-                break
-            else:
-                if pos[(y-1, x)] not in graph[s]:
-                    continue
-                pos[(y,x)] = s
-                current = s
-                used.add(s)
-                if s in center:
-                    x += 1
-                elif s in corners or s in sides:
-                    x += 1
-                    if x == width:
-                        y += 1
-                        x = 0
-                        current = pos[(y-1, x)]
-                else:
-                    assert False
-                break
-        else:
-            assert False
-    return pos
+        rows.append(row)
+        row = []
+    return rows
 
 def part2(data, is_test=False):
     if is_test:
@@ -118,24 +63,26 @@ def part2(data, is_test=False):
             3: (56,35),
         }
         want_out = 2026
-    graph, corners, sides, center = parse(data)
-    for corner in corners:
-        for conn in graph[corner]:
-            pos = build_from_corner_and_conn(graph, corners, sides, center, corner, conn)
+    graph = parse(data)
+    for corner, conns in graph.items():
+        if len(conns) != 2:
+            continue
+        for conn in conns:
+            rows = build_from_corner_and_conn(graph, corner, conn)
             
             wants = []
             out_coord = None
-            for p,id in pos.items():
-                if int(id) in want_in.keys():
-                    wants.append((int(id), p))
-                elif int(id) == want_out:
-                    out_coord = p
+            for y, row in enumerate(rows):
+                for x, c in enumerate(row):
+                    if int(c) in want_in.keys():
+                        wants.append((int(c), (y, x)))
+                    elif int(c) == want_out:
+                        out_coord = (y, x)
 
-            id, p = wants[0]
-            yd = want_in[id][0] - p[0]
-            xd = want_in[id][1] - p[1]
-            if all(want_in[id][0] == p[0]+yd and want_in[id][1] == p[1]+xd
-                    for id, p in wants[1:]):
+            offsets = {(want_in[id][0] - p[0], want_in[id][1] - p[1])
+                    for id, p in wants}
+            if len(offsets) == 1:
+                yd,xd = next(iter(offsets))
                 return f"{out_coord[0]+yd},{out_coord[1]+xd}"
 
 print(part1(test))
