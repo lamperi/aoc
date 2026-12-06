@@ -1,5 +1,5 @@
 from pathlib import Path
-from collections import defaultdict
+from collections import defaultdict, deque
 
 HERE = Path(__file__).parent
 data = (HERE / "input.txt").read_text()
@@ -12,78 +12,73 @@ def parse(data):
         for v in conns.split(","):
             graph[u].add(v)
             graph[v].add(u)
-            
     return graph
+
 
 def part1(data):
     graph = parse(data)
-    corner = next(corner for corner, conns in graph.items() if len(conns) == 2)
-    conn = next(iter(graph[corner]))
-    rows = build_from_corner_and_conn(graph, corner, conn)
-    return rows[len(rows)//2][len(rows[0])//2]
-
-
-def build_from_corner_and_conn(graph, corner, conn):
-    used = set([corner, conn])
-    row = [corner, conn]
-    width = 0
-    # top row, find next until a corner
-    while len(graph[row[-1]]) == 3: # Is side, not corner
-        for s in graph[row[-1]]:
-            if s not in used and len(graph[s]) <= 3:
-                row.append(s)
-                used.add(s)
-    width = len(row)
-    rows = [row]
-    row = []
-    # Build grid downwards
-    while len(used) < len(graph):
-        for x in range(width):
-            for s in graph[rows[-1][x]]:
-                if s in used:
-                    continue
-                row.append(s)
-                used.add(s)
-        rows.append(row)
-        row = []
-    return rows
+    visited = set(corner for corner, conns in graph.items() if len(conns) == 2)
+    q = deque(((c, 0) for c in visited))
+    while q:
+        n, d = q.popleft()
+        for nb in graph[n]:
+            if nb not in visited:
+                visited.add(nb)
+                q.append((nb, d+1))
+    return int(n)
 
 def part2(data, is_test=False):
     if is_test:
         want_in = {
-            1: (11,20),
-            2: (10,22),
-            3: (12,20),
+            "1": (11,20),
+            "2": (10,22),
+            "3": (12,20),
         }
-        want_out = 7
+        want_out = "7"
     else:
         want_in = {
-            1: (47,30),
-            2: (29,59),
-            3: (56,35),
+            "1": (47,30),
+            "2": (29,59),
+            "3": (56,35),
         }
-        want_out = 2026
+        want_out = "2026"
     graph = parse(data)
-    for corner, conns in graph.items():
-        if len(conns) != 2:
-            continue
-        for conn in conns:
-            rows = build_from_corner_and_conn(graph, corner, conn)
-            
+    
+    distances = {}
+    adj = {}
+    corners = set(corner for corner, conns in graph.items() if len(conns) == 2)
+    for start in corners:
+        visited = set([start])
+        q = deque(((c, 0) for c in visited))
+        dist = {start: 0}
+        while q:
+            n, d = q.popleft()
+            dist[n] = d
+            for nb in graph[n]:
+                if nb not in visited:
+                    visited.add(nb)
+                    q.append((nb, d+1))
+        distances[start] = dist
+        adj[start] = corners - set((start, n))
+ 
+    for start in corners:
+        d1 = distances[start]
+        for a in adj[start]:
+            d2 = distances[a]
+            width = d1[a]
             wants = []
-            out_coord = None
-            for y, row in enumerate(rows):
-                for x, c in enumerate(row):
-                    if int(c) in want_in.keys():
-                        wants.append((int(c), (y, x)))
-                    elif int(c) == want_out:
-                        out_coord = (y, x)
-
-            offsets = {(want_in[id][0] - p[0], want_in[id][1] - p[1])
-                    for id, p in wants}
+            for u in want_in.keys():
+                y = (d1[u] + d2[u] - width)//2
+                x = (d1[u] - d2[u] + width)//2
+                wants.append((u, (y, x)))
+            offsets = {
+                (want_in[id][0] - y, want_in[id][1] - x)
+                for id, (y, x) in wants}
             if len(offsets) == 1:
+                y = (d1[want_out] + d2[want_out] - width)//2
+                x = (d1[want_out] - d2[want_out] + width)//2
                 yd,xd = next(iter(offsets))
-                return f"{out_coord[0]+yd},{out_coord[1]+xd}"
+                return f"{y+yd},{x+xd}"
 
 print(part1(test))
 print(part1(data))
