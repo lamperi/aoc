@@ -40,7 +40,6 @@ def binsearch(needle, seed_len):
     supposed_len = lambda steps: (steps * (steps+1)) // 2 + seed_len
     trace = [needle]
     while needle >= seed_len:
-        #print(haystack[:needle] + haystack[needle].upper() + haystack[needle+1:])
         lo = 0
         hi = needle
         while lo + 1 < hi:
