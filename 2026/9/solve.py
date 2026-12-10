@@ -170,6 +170,7 @@ def complete_fill(grid, width, height):
     
     # Find all unknown spaces. Each empty space is connected "." tiles.
     unknown_areas = find_unknown_spaces(grid)
+    unknown_areas.sort(key=lambda a: len(a))
 
     # Find all possible tiles per space.
     outs_by_unknown_areas = []
@@ -223,15 +224,13 @@ def solve(all_paths: dict, area: set, outs: set, last: bool):
                 
                 path_end1 = all_paths[start_pair]
                 path_end2 = all_paths[end_pair]
+                if start_pair == path_end2 and end_pair == path_end1 and len(all_paths) > 2:
+                    continue
                 new_all_paths = all_paths.copy()
                 del new_all_paths[start_pair]
                 del new_all_paths[end_pair]
                 new_all_paths[path_end1] = path_end2
                 new_all_paths[path_end2] = path_end1
-                if start_pair == path_end2 and end_pair == path_end1:
-                    # Early loop!
-                    if len(new_all_paths) > 2:
-                        continue
                 new_paths = paths + [(start, end)]
                 outs_left = outs - {s for s, _ in new_paths} - {e for _,e in new_paths}
                 if not outs_left:
