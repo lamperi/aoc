@@ -15,6 +15,11 @@ def parse(data):
     return data.splitlines()
 
 def run_program(instructions, acc):
+    return acc
+
+def part1(data):
+    instructions = parse(data)
+    acc = 2026
     for inst in instructions:
         if "if" in inst:
             inst += " else acc"
@@ -22,63 +27,37 @@ def run_program(instructions, acc):
         acc = eval(inst, {}, {"acc": acc})
     return acc
 
-def part1(data):
-    instructions = parse(data)
-    acc = 2026
-    return run_program(instructions, acc)
+def maybe_interval(lo, hi, a, b):
+    lo, hi = max(lo, a), min(hi, b)
+    return [(lo, hi)] if lo < hi else []
 
 def run_program_reversed(instructions):
     values = [(2026, 2027)]
-    i = 0
     for inst in instructions:
-        i += 1
-        match inst.split():
+        expr, _, cond = inst.partition(" if ")
+        match expr.split():
             case ("acc", "=", "acc", "+", x):
                 x = int(x)
-                values = [(lo - x, hi - x) for lo, hi in values]
+                solve = lambda t_: (t_[0] - x, t_[1] - x)
             case ("acc", "=", x, "-", "acc"):
                 x = int(x)
-                values = [(x - hi + 1, x - lo + 1) for lo, hi in values]
-            case ("acc", "=", "acc", "+", x, "if", "acc", c, y):
-                x = int(x)
+                solve = lambda t_: (x - t_[1] + 1, x - t_[0] + 1)
+        
+        match cond.split():
+            case ("acc", "<", y):
                 y = int(y)
-                new_values = []
-                for lo, hi in values:
-                    j = len(new_values)
-                    if c == "<":
-                        if y < hi:
-                            new_values.append((max(lo, y), hi))
-                        if y + x > lo:
-                            new_values.append((lo - x, min(y + x, hi) - x))
-                    else: # c == ">"
-                        if y >= lo:
-                            new_values.append((lo, min(y + 1, hi)))
-                        if y + x + 1 < hi:
-                            new_values.append((max(lo, y + x + 1) - x, hi - x))
-                values = merge_intervals(new_values)
-            case ("acc", "=", x, "-", "acc", "if", "acc", c, y):
-                x = int(x)
+                clip1, clip2 = (y, math.inf), (-math.inf, y)
+            case ("acc", ">", y):
                 y = int(y)
-                new_values = []
-                for lo, hi in values:
-                    j = len(new_values)
-                    if c == "<":
-                        if y < hi:
-                            new_values.append((max(lo, y), hi))
-                        if x - y + 1 < hi:
-                            new_values.append((x - hi + 1, x - max(lo, x - y + 1) + 1))
-                    else: # c == ">"
-                        if y >= lo:
-                            new_values.append((lo, min(y + 1, hi)))
-                        if x - y > lo:
-                            new_values.append((x - min(hi, x - y) + 1, x - lo + 1))
-                values = merge_intervals(new_values)
-            case _:
-                assert False
-    total = 0
-    for lo, hi in values:
-        total += hi - lo
-    return total
+                clip1, clip2 = (-math.inf, y + 1), (y + 1, math.inf)
+            case (): # No if
+                clip1, clip2 = (math.inf, -math.inf), (-math.inf, math.inf)
+        new_values = []
+        for interval in values:
+            new_values.extend(maybe_interval(*interval, *clip1))
+            new_values.extend(maybe_interval(*solve(interval), *clip2))
+        values = merge_intervals(new_values)
+    return sum(hi - lo for lo, hi in values)
 
 def merge_intervals(intervals):
     intervals.sort()
