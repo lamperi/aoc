@@ -66,24 +66,22 @@ def merge_captured(size: int, captured: dict, expansions):
     edge_points = [(scaler*Y+y0, scaler*X+x0) for (Y,X), starts in captured.items() for (y0, x0), ends in starts.items() if is_edge(Y, X, y0, x0, size, scaler)]
     distances = {}
     for p in edge_points:
-        queue = deque([(p, 0)])
+        queue = [(0, p)]
         dist = {p: 0}
         distances[p] = dist
         visited = {p}
         while queue:
             #print(queue)
             # TODO: bfs vs dijkstra?
-            p, total_d = queue.popleft()
+            total_d, p = heapq.heappop(queue)
             Y, y0 = divmod(p[0], scaler)
             X, x0 = divmod(p[1], scaler)
             for (y1, x1), d in captured[(Y, X)][(y0, x0)].items():
                 # is edge?
-                print("Check", (Y, X, y1, x1, size, scaler))
                 if is_edge(Y, X, y1, x1, size, scaler):
                     q = Y*scaler + y1, X*scaler + x1
-                    assert q not in dist, q
-                    dist[q] = total_d + d
-                    print(f"Computed {p} to {d} as {dist[q]}")
+                    dist[q] = min(dist.get(q, math.inf), total_d + d)
+                    #print(f"Computed {p} to {d} as {dist[q]}")
                 else:
                     Y1, X1, y2, x2, = next_neigh(Y, X, y1, x1, scaler)
                     assert not is_edge(Y1, X1, y2, x2, size, scaler)
@@ -92,9 +90,9 @@ def merge_captured(size: int, captured: dict, expansions):
                         continue
                     scaled = (Y1*scaler + y2, X1 * scaler + x2)
                     if scaled not in visited:
-                        print("moved between", (Y, X, y1, x1), "and", ( Y1, X1, y2, x2))
+                        #print("moved between", (Y, X, y1, x1), "and", ( Y1, X1, y2, x2))
                         visited.add(scaled)
-                        queue.append((scaled, total_d + 1 + d))
+                        heapq.heappush(queue, (total_d + 1 + d, scaled))
     #print("MERGE", distances)
     return distances
 
@@ -139,7 +137,8 @@ def part1(data):
     precomp = {}
     for title, (_, mundane) in maps.items():
         precomp[title] = comp_mundane(mundane, size)
-    rounds = 1
+    rounds = 3
+    
     map = recursive_descent(maps, size, precomp, 'T', rounds)
     found = math.inf
     for (y0, x0), ends in map.items():
