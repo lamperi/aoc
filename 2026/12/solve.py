@@ -63,24 +63,25 @@ def merge_captured(size: int, captured: dict, expansions):
     # Captured: dict with (y,x), 0 <= y < size, 0 <= x < size
     # Each value is a dict with [(y0, x0)][(y1, x1)] pairs.
     scaler = size**expansions
-    edge_points = [(scaler*Y+y0, scaler*X+x0) for (Y,X), starts in captured.items() for (y0, x0), ends in starts.items() if is_edge(Y, X, y0, x0, size, scaler)]
+    edge_points = {(scaler*Y+y0, scaler*X+x0) for (Y,X), starts in captured.items() for (y0, x0), ends in starts.items() if is_edge(Y, X, y0, x0, size, scaler)}
     distances = {}
     for p in edge_points:
         queue = [(0, p)]
-        dist = {p: 0}
-        distances[p] = dist
-        visited = {p}
+        edge_dist = {}
+        visited = {p: 0}
+        distances[p] = edge_dist
         while queue:
             #print(queue)
-            total_d, p = heapq.heappop(queue)
-            Y, y0 = divmod(p[0], scaler)
-            X, x0 = divmod(p[1], scaler)
+            total_d, x_y = heapq.heappop(queue)
+            if visited.get(x_y, math.inf) < total_d:
+                continue
+            Y, y0 = divmod(x_y[0], scaler)
+            X, x0 = divmod(x_y[1], scaler)
             for (y1, x1), d in captured[(Y, X)][(y0, x0)].items():
                 # is edge?
                 if is_edge(Y, X, y1, x1, size, scaler):
                     q = Y*scaler + y1, X*scaler + x1
-                    dist[q] = min(dist.get(q, math.inf), total_d + d)
-                    #print(f"Computed {p} to {d} as {dist[q]}")
+                    edge_dist[q] = min(edge_dist.get(q, math.inf), total_d + d)
                 else:
                     Y1, X1, y2, x2, = next_neigh(Y, X, y1, x1, scaler)
                     assert not is_edge(Y1, X1, y2, x2, size, scaler)
@@ -88,11 +89,10 @@ def merge_captured(size: int, captured: dict, expansions):
                     if not is_new_start:
                         continue
                     scaled = (Y1*scaler + y2, X1 * scaler + x2)
-                    if scaled not in visited:
-                        #print("moved between", (Y, X, y1, x1), "and", ( Y1, X1, y2, x2))
-                        visited.add(scaled)
+                    new_dist = total_d + 1 + d
+                    if visited.get(scaled, math.inf) > new_dist:
+                        visited[scaled] = new_dist
                         heapq.heappush(queue, (total_d + 1 + d, scaled))
-    #print("MERGE", distances)
     return distances
 
 def comp_mundane(mundane, size):
@@ -140,7 +140,7 @@ def part1(data):
     precomp = {}
     for title, (_, mundane) in maps.items():
         precomp[(title, 0)] = comp_mundane(mundane, size)
-    rounds = 8
+    rounds = 9
     
     map = recursive_descent(maps, size, precomp, 'T', rounds)
     found = math.inf
@@ -158,7 +158,7 @@ def part2(data):
     return
 
 print(part1(test))
-#print(part1(data))
+print(part1(data))
 
 #print(part2(test2))
 #print(part2(data))
