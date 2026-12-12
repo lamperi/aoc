@@ -49,13 +49,13 @@ def next_neigh(Y0, X0, y0, x0, scaler):
         y1 = scaler-1
         Y1 = Y0 - 1
     elif y0 == scaler-1:
-        y1 = 1
+        y1 = 0
         Y1 = Y0 + 1
     if x0 == 0:
         x1 = scaler-1
         X1 = X0 - 1
     elif x0 == scaler-1:
-        x1 = scaler
+        x1 = 0
         X1 = X0 + 1
     return Y1, X1, y1, x1
 
@@ -68,6 +68,7 @@ def merge_captured(size: int, captured: dict, expansions):
     for p in edge_points:
         queue = deque([(p, 0)])
         dist = {p: 0}
+        distances[p] = dist
         visited = {p}
         while queue:
             #print(queue)
@@ -94,51 +95,62 @@ def merge_captured(size: int, captured: dict, expansions):
                         print("moved between", (Y, X, y1, x1), "and", ( Y1, X1, y2, x2))
                         visited.add(scaled)
                         queue.append((scaled, total_d + 1 + d))
-        distances[p] = dist
     #print("MERGE", distances)
     return distances
 
-def recursive_descent(maps, size, current, expansions):
+def comp_mundane(mundane, size):
+    distances = {}
+    for y in range(size):
+        for x in range(size):
+            if y not in (0, size-1) and x not in (0, size-1):
+                continue
+            if mundane.get((y, x), "#") == "#":
+                continue
+            queue = deque([(y, x)])
+            dist = {(y, x): 0}
+            while queue:
+                p = queue.popleft()
+                for n in neigh4(p):
+                    #print(p, n, mundane.get(n, "N/A"))
+                    if mundane.get(n, "#") == "#":
+                        continue
+                    if n in dist:
+                        continue
+                    dist[n] = dist[p] + 1
+                    queue.append(n)
+            only_edges = {p: d for p, d in dist.items() if d > 0 and (p[0] in (0, size-1) or p[1] in (0, size-1))}
+            #print(f"from {len(dist)} to {len(only_edges)}", dist)
+            if only_edges:
+                distances[(y,x)] = only_edges
+    #print(current, list(distances.keys()))
+    return distances
+
+def recursive_descent(maps, size, precomp, current, expansions):
     if expansions == 0:
-        mundane = maps[current][1]
-        #print(mundane)
-        distances = {}
-        for y in range(size):
-            for x in range(size):
-                if y not in (0, size-1) and x not in (0, size-1):
-                    continue
-                if mundane.get((y, x), "#") == "#":
-                    continue
-                queue = deque([(y, x)])
-                dist = {(y, x): 0}
-                while queue:
-                    p = queue.popleft()
-                    for n in neigh4(p):
-                        #print(p, n, mundane.get(n, "N/A"))
-                        if mundane.get(n, "#") == "#":
-                            continue
-                        if n in dist:
-                            continue
-                        dist[n] = dist[p] + 1
-                        queue.append(n)
-                only_edges = {p: d for p, d in dist.items() if d > 0 and (p[0] in (0, size-1) or p[1] in (0, size-1))}
-                #print(f"from {len(dist)} to {len(only_edges)}", dist)
-                if only_edges:
-                    distances[(y,x)] = only_edges
-        #print(current, list(distances.keys()))
-        return distances
+        return precomp[current]
     captured = {}
     for y in range(size):
         for x in range(size):
-            captured[(y,x)] = recursive_descent(maps, size, maps[current][0][y][x], expansions-1)
+            captured[(y,x)] = recursive_descent(maps, size, precomp, maps[current][0][y][x], expansions-1)
     return merge_captured(size, captured, expansions)
 
 def part1(data):
     maps, size = parse(data)
-    map = recursive_descent(maps, size, 'T', 1)
-    print(map)
+    precomp = {}
+    for title, (_, mundane) in maps.items():
+        precomp[title] = comp_mundane(mundane, size)
+    rounds = 1
+    map = recursive_descent(maps, size, precomp, 'T', rounds)
+    found = math.inf
+    for (y0, x0), ends in map.items():
+        if x0 != 0:
+            continue
+        for (y1, x1), dist in ends.items():
+            if x1 == size**(rounds+1)-1:
+                print(f"From {y0},{x0} to {y1},{x1} is {dist}")
+                found = min(found, dist)
     # TODO: find all left right paths
-    return
+    return found
 
 def part2(data):
     parsed = parse(data)
