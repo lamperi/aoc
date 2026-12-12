@@ -1,15 +1,11 @@
 from pathlib import Path
-from collections import Counter, defaultdict, deque
-from functools import cache
-from itertools import combinations, pairwise, permutations, product
+from collections import deque
 import heapq
 import math
-import re
 
 HERE = Path(__file__).parent
 data = (HERE / "input.txt").read_text()
 test = (HERE / "test_input.txt").read_text() if (HERE / "test_input.txt").exists() else ""
-test2 = (HERE / "test_input2.txt").read_text() if (HERE / "test_input2.txt").exists() else test
 
 DIRS4 = ((-1, 0), (0, 1), (1, 0), (0, -1))  # N, E, S, W
 def add(p, d):     return (p[0] + d[0], p[1] + d[1])
@@ -69,7 +65,6 @@ def merge_captured(size: int, captured: dict, expansions):
         queue = [(0, p)]
         edge_dist = {}
         visited = {p: 0}
-        distances[p] = edge_dist
         while queue:
             #print(queue)
             total_d, x_y = heapq.heappop(queue)
@@ -93,6 +88,8 @@ def merge_captured(size: int, captured: dict, expansions):
                     if visited.get(scaled, math.inf) > new_dist:
                         visited[scaled] = new_dist
                         heapq.heappush(queue, (total_d + 1 + d, scaled))
+        if edge_dist:
+            distances[p] = edge_dist
     return distances
 
 def comp_mundane(mundane, size):
@@ -108,7 +105,6 @@ def comp_mundane(mundane, size):
             while queue:
                 p = queue.popleft()
                 for n in neigh4(p):
-                    #print(p, n, mundane.get(n, "N/A"))
                     if mundane.get(n, "#") == "#":
                         continue
                     if n in dist:
@@ -116,10 +112,8 @@ def comp_mundane(mundane, size):
                     dist[n] = dist[p] + 1
                     queue.append(n)
             only_edges = {p: d for p, d in dist.items() if d > 0 and (p[0] in (0, size-1) or p[1] in (0, size-1))}
-            #print(f"from {len(dist)} to {len(only_edges)}", dist)
             if only_edges:
                 distances[(y,x)] = only_edges
-    #print(current, list(distances.keys()))
     return distances
 
 def recursive_descent(maps, size, precomp, current, expansions):
@@ -144,21 +138,13 @@ def part1(data):
     
     map = recursive_descent(maps, size, precomp, 'T', rounds)
     found = math.inf
-    for (y0, x0), ends in map.items():
+    for (_, x0), ends in map.items():
         if x0 != 0:
             continue
-        for (y1, x1), dist in ends.items():
+        for (_, x1), dist in ends.items():
             if x1 == size**(rounds+1)-1:
-                print(f"From {y0},{x0} to {y1},{x1} is {dist}")
                 found = min(found, dist)
     return found
 
-def part2(data):
-    parsed = parse(data)
-    return
-
 print(part1(test))
 print(part1(data))
-
-#print(part2(test2))
-#print(part2(data))
