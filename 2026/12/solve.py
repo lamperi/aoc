@@ -72,7 +72,6 @@ def merge_captured(size: int, captured: dict, expansions):
         visited = {p}
         while queue:
             #print(queue)
-            # TODO: bfs vs dijkstra?
             total_d, p = heapq.heappop(queue)
             Y, y0 = divmod(p[0], scaler)
             X, x0 = divmod(p[1], scaler)
@@ -124,20 +123,24 @@ def comp_mundane(mundane, size):
     return distances
 
 def recursive_descent(maps, size, precomp, current, expansions):
-    if expansions == 0:
-        return precomp[current]
+    assert expansions >= 0
+    computed = precomp.get((current, expansions))
+    if computed is not None:
+        return computed
     captured = {}
     for y in range(size):
         for x in range(size):
             captured[(y,x)] = recursive_descent(maps, size, precomp, maps[current][0][y][x], expansions-1)
-    return merge_captured(size, captured, expansions)
+    merged = merge_captured(size, captured, expansions)
+    precomp[(current, expansions)] = merged
+    return merged
 
 def part1(data):
     maps, size = parse(data)
     precomp = {}
     for title, (_, mundane) in maps.items():
-        precomp[title] = comp_mundane(mundane, size)
-    rounds = 3
+        precomp[(title, 0)] = comp_mundane(mundane, size)
+    rounds = 8
     
     map = recursive_descent(maps, size, precomp, 'T', rounds)
     found = math.inf
@@ -148,7 +151,6 @@ def part1(data):
             if x1 == size**(rounds+1)-1:
                 print(f"From {y0},{x0} to {y1},{x1} is {dist}")
                 found = min(found, dist)
-    # TODO: find all left right paths
     return found
 
 def part2(data):
